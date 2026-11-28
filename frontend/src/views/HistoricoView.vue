@@ -77,7 +77,7 @@
         <div class="p-4 border-b border-gray-100 bg-gray-50 shrink-0">
           <div class="relative">
             <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400 text-sm">🔍</span>
-            <input v-model="termoBusca" type="text" placeholder="Buscar OS, Prédio ou Técnico..." class="w-full bg-white border border-gray-200 text-gray-700 placeholder-gray-400 text-xs font-medium rounded-lg pl-9 pr-3 py-2.5 outline-none focus:ring-2 focus:ring-blue-500 transition-all" />
+            <input v-model="termoBusca" type="text" placeholder="Buscar OS, Prédio, Técnico ou Equipamento..." class="w-full bg-white border border-gray-200 text-gray-700 placeholder-gray-400 text-xs font-medium rounded-lg pl-9 pr-3 py-2.5 outline-none focus:ring-2 focus:ring-blue-500 transition-all" />
           </div>
         </div>
 
@@ -106,7 +106,10 @@
               <span :class="getStatusClass(os.status_ordem_servico)" class="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap">{{ formatarStatus(os.status_ordem_servico) }}</span>
             </div>
             <p class="text-sm font-bold text-gray-800 truncate mb-1">{{ os.predio_nome || 'Local não informado' }}</p>
-            <p class="text-[10px] text-gray-500 mb-2 font-medium">Aberta em: {{ formatarDataSimples(os.dt_abertura) }}</p>
+            <p class="text-[10px] text-gray-500 mb-1 font-medium">Aberta em: {{ formatarDataSimples(os.dt_abertura) }}</p>
+            <p v-if="temEquipamento(os)" class="text-[11px] font-semibold text-indigo-600 mb-1 truncate" :title="nomeEquipamento(os)">
+              🖥️ {{ nomeEquipamento(os) }}
+            </p>
             <p class="text-xs text-gray-600 truncate" :title="extrairProblema(os.descricao_servico)">{{ extrairProblema(os.descricao_servico) }}</p>
           </button>
         </div>
@@ -154,7 +157,7 @@
               <div class="grid grid-cols-2 md:grid-cols-4 gap-4 bg-gray-50 p-4 rounded-xl border border-gray-100">
                 <div class="col-span-2">
                   <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Equipamento Alvo</p>
-                  <p class="text-sm font-bold text-gray-800">❄️ {{ osSelecionada?.ativo_nome || 'N/I' }}</p>
+                  <p class="text-sm font-bold text-gray-800">❄️ {{ nomeEquipamento(osSelecionada) }}</p>
                   <p class="text-[10px] text-gray-500 font-mono mt-0.5">PAT: {{ osSelecionada?.ativo_patrimonio || 'N/I' }}</p>
                 </div>
                 <div>
@@ -192,6 +195,16 @@
                 <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Gestor</p>
                 <p class="text-sm font-semibold text-gray-800">{{ osSelecionada.gestor_nome || 'Sem gestor' }}</p>
               </div>
+
+              <div class="col-span-2 md:col-span-4 pt-2 border-t border-gray-200/60 mt-1" data-testid="equipamento-os">
+                <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Equipamento</p>
+                <template v-if="temEquipamento(osSelecionada)">
+                  <p class="text-sm font-bold text-gray-800">🖥️ {{ nomeEquipamento(osSelecionada) }}</p>
+                  <p v-if="osSelecionada.ativo_patrimonio" class="text-[10px] text-gray-500 font-mono mt-0.5">PAT: {{ osSelecionada.ativo_patrimonio }}</p>
+                </template>
+                <p v-else class="text-sm text-gray-400 font-medium">Nenhum equipamento vinculado a esta ordem.</p>
+              </div>
+
               <div class="col-span-2 md:col-span-4 pt-2 border-t border-gray-200/60 mt-1">
                 <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Problema Reportado</p>
                 <p class="text-sm text-gray-700">{{ extrairProblema(osSelecionada.descricao_servico) }}</p>
@@ -312,6 +325,18 @@ const prediosUnicos = computed(() => {
   return Array.from(nomes).sort()
 })
 
+// === Equipamento vinculado à OS ===
+// O backend devolve ativo_nome como "marca modelo"; quando marca/modelo são nulos pode vir "None".
+const temEquipamento = (os: any) => !!(os && (os.ativo || os.ativo_patrimonio))
+
+const nomeEquipamento = (os: any) => {
+  if (!os) return ''
+  const nome = String(os.ativo_nome || '').replace(/\bNone\b/g, '').replace(/\s+/g, ' ').trim()
+  const pat = os.ativo_patrimonio ? `PAT: ${os.ativo_patrimonio}` : ''
+  if (nome && pat) return `${nome} (${pat})`
+  return nome || pat || 'Equipamento'
+}
+
 const ordensFiltradas = computed(() => {
   let resultado = [...ordens.value]
 
@@ -335,7 +360,8 @@ const ordensFiltradas = computed(() => {
       String(os.id_ordem_servico).includes(termo) ||
       (os.predio_nome || '').toLowerCase().includes(termo) ||
       (os.tecnico_nome || '').toLowerCase().includes(termo) ||
-      (os.descricao_servico || '').toLowerCase().includes(termo)
+      (os.descricao_servico || '').toLowerCase().includes(termo) ||
+      nomeEquipamento(os).toLowerCase().includes(termo)
     )
   }
 
