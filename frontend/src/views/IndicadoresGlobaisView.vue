@@ -76,15 +76,15 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-6">
-        <BarrasDistribuicao titulo="Ocorrências por ativo" :subtitulo="`Top ${TOP_DISTRIBUICAO} equipamentos com mais ordens`"
-          :itens="indicadores.porAtivo" testid="distribuicao-ativo" />
-        <BarrasDistribuicao titulo="Ocorrências por localização" :subtitulo="`Top ${TOP_DISTRIBUICAO} ambientes com mais ordens`"
-          :itens="indicadores.porLocalizacao" cor="bg-gradient-to-r from-emerald-400 to-emerald-500" testid="distribuicao-localizacao" />
-      </div>
-
       <div class="mb-6">
         <PrediosOcorrencias :predios="indicadores.porPredio" />
+      </div>
+
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-6">
+        <BarrasDistribuicao titulo="Ocorrências por localização" :subtitulo="`Top ${TOP_DISTRIBUICAO} ambientes com mais ordens`"
+          :itens="indicadores.porLocalizacao" cor="bg-gradient-to-r from-emerald-400 to-emerald-500" testid="distribuicao-localizacao" />
+        <BarrasDistribuicao titulo="Ocorrências por ativo" :subtitulo="`Top ${TOP_DISTRIBUICAO} equipamentos com mais ordens`"
+          :itens="indicadores.porAtivo" testid="distribuicao-ativo" />
       </div>
 
       <div class="mb-6">

@@ -5,9 +5,9 @@
 
     <div v-if="predios.length === 0" class="py-8 text-center text-sm text-gray-400 font-medium">Sem ocorrências no período.</div>
 
-    <div v-else class="overflow-x-auto">
+    <div v-else class="max-h-[300px] overflow-auto pr-2 scroll-cartao">
       <table class="w-full text-left border-collapse">
-        <thead>
+        <thead class="sticky top-0 bg-white z-10">
           <tr class="text-[10px] text-gray-400 uppercase tracking-wider border-b border-gray-100">
             <th class="py-2 pr-4 font-semibold">#</th>
             <th class="py-2 pr-4 font-semibold">Prédio</th>
@@ -43,3 +43,24 @@ import type { PredioOcorrencias } from '@/types/indicadoresGlobais'
 const props = defineProps<{ predios: PredioOcorrencias[] }>()
 const maximo = computed(() => props.predios.reduce((m, p) => Math.max(m, p.totalOcorrencias), 0))
 </script>
+
+<style scoped>
+.scroll-cartao {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+.scroll-cartao::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scroll-cartao::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll-cartao::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 9999px;
+}
+.scroll-cartao::-webkit-scrollbar-thumb:hover {
+  background-color: #94a3b8;
+}
+</style>
