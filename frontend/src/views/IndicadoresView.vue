@@ -96,25 +96,29 @@
         </div>
       </div>
 
-      <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex flex-col">
+      <!-- Ranking: a altura segue a do card ao lado e a lista rola por dentro -->
+      <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex flex-col" data-testid="ranking-tecnicos">
         <h2 class="text-sm font-bold text-gray-800 mb-6 uppercase tracking-wider flex items-center justify-between">
           <span>Ranking de Técnicos (FHO)</span>
           <span class="text-[10px] text-blue-600 bg-blue-50 px-2 py-1 rounded-full border border-blue-100">ALTA PERFORMANCE</span>
         </h2>
-        <div class="space-y-4 overflow-y-auto max-h-[250px] pr-2 flex-1">
-          <div v-if="!tecnicos.length" class="h-full flex flex-col items-center justify-center py-6">
-            <span class="text-3xl mb-2 opacity-50">🏆</span>
-            <p class="text-sm text-gray-400 font-medium text-center">Nenhum dado gerado para a instituição ainda.</p>
-          </div>
-          <div v-else v-for="(tec, index) in tecnicos" :key="tec.nome" class="flex items-center gap-4 p-3 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer border border-transparent hover:border-gray-100">
-            <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-100 to-blue-50 flex items-center justify-center font-bold text-blue-700 text-xs shadow-inner border border-blue-200">#{{ index + 1 }}</div>
-            <div class="flex-1">
-              <p class="text-sm font-bold text-gray-800">{{ tec.nome }}</p>
-              <div class="flex items-center gap-2 mt-1">
-                <div class="flex-1 h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                   <div class="h-full bg-emerald-500 rounded-full" :style="{ width: `${tec.total > 0 ? (tec.concluidas / tec.total) * 100 : 0}%` }"></div>
+
+        <div class="relative flex-1 min-h-[220px]">
+          <div class="absolute inset-0 overflow-y-auto pr-2 space-y-4 scroll-equipe">
+            <div v-if="!tecnicos.length" class="h-full flex flex-col items-center justify-center py-6">
+              <span class="text-3xl mb-2 opacity-50">🏆</span>
+              <p class="text-sm text-gray-400 font-medium text-center">Nenhum dado gerado para a instituição ainda.</p>
+            </div>
+            <div v-for="(tec, index) in tecnicos" :key="tec.nome" class="flex items-center gap-4 p-3 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer border border-transparent hover:border-gray-100">
+              <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-100 to-blue-50 flex items-center justify-center font-bold text-blue-700 text-xs shadow-inner border border-blue-200 shrink-0">#{{ index + 1 }}</div>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-bold text-gray-800 truncate">{{ tec.nome }}</p>
+                <div class="flex items-center gap-2 mt-1">
+                  <div class="flex-1 h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                     <div class="h-full bg-emerald-500 rounded-full" :style="{ width: `${tec.total > 0 ? (tec.concluidas / tec.total) * 100 : 0}%` }"></div>
+                  </div>
+                  <p class="text-[10px] text-gray-500 font-bold whitespace-nowrap">{{ tec.concluidas }} / {{ tec.total }} concluídas</p>
                 </div>
-                <p class="text-[10px] text-gray-500 font-bold whitespace-nowrap">{{ tec.concluidas }} / {{ tec.total }} concluídas</p>
               </div>
             </div>
           </div>
@@ -180,7 +184,7 @@ const formatarTempoMedio = (tempo: string) => {
 
 const dadosBrutos = ref({
   totalOrdens: 0, abertas: 0, emExecucao: 0, concluidas: 0, tempo_medio: '0d',
-  statusDetalhados: { ABERTA: 0, APROVADA: 0, EM_EXECUCAO: 0, AGUARDANDO_MATERIAL: 0, AGUARDANDO_TERCEIRO: 0, CONCLUIDA: 0, REPROVADA: 0, CANCELADA: 0, ENCERRADA: 0 },
+  statusDetalhados: { ABERTA: 0, APROVADA: 0, EM_EXECUCAO: 0, AGUARDANDO_MATERIAL: 0, AGUARDANDO_TERCEIRO: 0, AGUARDANDO_VALIDACAO: 0, CONCLUIDA: 0, REPROVADA: 0, CANCELADA: 0, ENCERRADA: 0 },
   tipo_manutencao: { preventiva: 0, corretiva: 0 },
   rankingTecnicos: [] as Array<{ nome: string; total: number; concluidas: number }>,
   pendencias: { aguardando_aprovacao: 0, aguardando_material: 0, aguardando_terceiro: 0, sem_tecnico: 0 },
@@ -259,6 +263,7 @@ const ordensPorStatus = computed(() => {
     { status: 'APROVADA', label: 'Aprovadas / Sem Iniciar', quantidade: statusGeral.APROVADA || 0, corGradiente: 'bg-gradient-to-r from-emerald-400 to-emerald-500', corTexto: 'text-emerald-600' },
     { status: 'EM_EXECUCAO', label: 'Trabalho em Execução', quantidade: statusGeral.EM_EXECUCAO || 0, corGradiente: 'bg-gradient-to-r from-yellow-400 to-yellow-500', corTexto: 'text-yellow-600' },
     { status: 'AGUARDANDO_MATERIAL', label: 'Pausadas (Material/Terceiros)', quantidade: (statusGeral.AGUARDANDO_MATERIAL || 0) + (statusGeral.AGUARDANDO_TERCEIRO || 0), corGradiente: 'bg-gradient-to-r from-orange-400 to-orange-500', corTexto: 'text-orange-600' },
+    { status: 'AGUARDANDO_VALIDACAO', label: 'Aguardando Validação', quantidade: statusGeral.AGUARDANDO_VALIDACAO || 0, corGradiente: 'bg-gradient-to-r from-indigo-400 to-indigo-500', corTexto: 'text-indigo-600' },
     { status: 'CONCLUIDA', label: 'Sucesso (Concluídas)', quantidade: (statusGeral.CONCLUIDA || 0) + (statusGeral.ENCERRADA || 0), corGradiente: 'bg-gradient-to-r from-teal-400 to-teal-500', corTexto: 'text-teal-600' },
     { status: 'CANCELADA', label: 'Canceladas / Reprovadas', quantidade: (statusGeral.CANCELADA || 0) + (statusGeral.REPROVADA || 0), corGradiente: 'bg-gradient-to-r from-red-400 to-red-500', corTexto: 'text-red-600' },
   ]
@@ -319,6 +324,7 @@ async function buscarDadosDashboard() {
       statusDetalhados: {
         ABERTA: dadosApi.statusDetalhados?.ABERTA || 0, APROVADA: dadosApi.statusDetalhados?.APROVADA || 0, EM_EXECUCAO: dadosApi.statusDetalhados?.EM_EXECUCAO || 0,
         AGUARDANDO_MATERIAL: dadosApi.statusDetalhados?.AGUARDANDO_MATERIAL || 0, AGUARDANDO_TERCEIRO: dadosApi.statusDetalhados?.AGUARDANDO_TERCEIRO || 0,
+        AGUARDANDO_VALIDACAO: dadosApi.statusDetalhados?.AGUARDANDO_VALIDACAO || 0,
         CONCLUIDA: dadosApi.statusDetalhados?.CONCLUIDA || 0, REPROVADA: dadosApi.statusDetalhados?.REPROVADA || 0, CANCELADA: dadosApi.statusDetalhados?.CANCELADA || 0, ENCERRADA: dadosApi.statusDetalhados?.ENCERRADA || 0,
       },
       tipo_manutencao: { preventiva: prevConc, corretiva: corrConc },
@@ -331,3 +337,24 @@ async function buscarDadosDashboard() {
 
 onMounted(() => buscarDadosDashboard())
 </script>
+
+<style scoped>
+/* Barra de rolagem discreta para a lista de técnicos */
+.scroll-equipe {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+.scroll-equipe::-webkit-scrollbar {
+  width: 6px;
+}
+.scroll-equipe::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll-equipe::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 9999px;
+}
+.scroll-equipe::-webkit-scrollbar-thumb:hover {
+  background-color: #94a3b8;
+}
+</style>

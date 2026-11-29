@@ -103,28 +103,32 @@
           </div>
         </div>
 
-        <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex flex-col">
+        <!-- Desempenho da equipe: a altura segue a do card ao lado e a lista rola por dentro -->
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex flex-col" data-testid="desempenho-equipe">
           <h2 class="text-sm font-bold text-gray-800 mb-6 uppercase tracking-wider flex items-center justify-between">
             <span>Desempenho da Minha Equipe</span>
             <span class="text-[10px] text-blue-600 bg-blue-50 px-2 py-1 rounded-full border border-blue-100">TÉCNICOS</span>
           </h2>
-          <div class="space-y-4 overflow-y-auto max-h-[280px] pr-2 flex-1">
-            <div v-if="!indicadores.rankingTecnicos.length" class="h-full flex flex-col items-center justify-center py-6">
-              <span class="text-3xl mb-2 opacity-50">🏆</span>
-              <p class="text-sm text-gray-400 font-medium text-center">Nenhum dado gerado para a sua equipe ainda.</p>
-            </div>
-            <div v-for="(tec, index) in indicadores.rankingTecnicos" :key="tec.nome" class="flex items-center gap-4 p-3 rounded-lg hover:bg-gray-50 transition-colors border border-transparent hover:border-gray-100">
-              <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-100 to-blue-50 flex items-center justify-center font-bold text-blue-700 text-xs shadow-inner border border-blue-200">#{{ index + 1 }}</div>
-              <div class="flex-1">
-                <div class="flex items-center justify-between gap-2">
-                  <p class="text-sm font-bold text-gray-800">{{ tec.nome }}</p>
-                  <span v-if="tec.satisfacao_media" class="text-[10px] font-bold text-amber-600">⭐ {{ tec.satisfacao_media }} ({{ tec.total_avaliacoes }})</span>
-                </div>
-                <div class="flex items-center gap-2 mt-1">
-                  <div class="flex-1 h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                    <div class="h-full bg-emerald-500 rounded-full" :style="{ width: `${tec.total > 0 ? (tec.concluidas / tec.total) * 100 : 0}%` }"></div>
+
+          <div class="relative flex-1 min-h-[220px]">
+            <div class="absolute inset-0 overflow-y-auto pr-2 space-y-4 scroll-equipe">
+              <div v-if="!indicadores.rankingTecnicos.length" class="h-full flex flex-col items-center justify-center py-6">
+                <span class="text-3xl mb-2 opacity-50">🏆</span>
+                <p class="text-sm text-gray-400 font-medium text-center">Nenhum dado gerado para a sua equipe ainda.</p>
+              </div>
+              <div v-for="(tec, index) in indicadores.rankingTecnicos" :key="tec.nome" class="flex items-center gap-4 p-3 rounded-lg hover:bg-gray-50 transition-colors border border-transparent hover:border-gray-100">
+                <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-100 to-blue-50 flex items-center justify-center font-bold text-blue-700 text-xs shadow-inner border border-blue-200 shrink-0">#{{ index + 1 }}</div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="text-sm font-bold text-gray-800 truncate">{{ tec.nome }}</p>
+                    <span v-if="tec.satisfacao_media" class="text-[10px] font-bold text-amber-600 shrink-0">⭐ {{ tec.satisfacao_media }} ({{ tec.total_avaliacoes }})</span>
                   </div>
-                  <p class="text-[10px] text-gray-500 font-bold whitespace-nowrap">{{ tec.concluidas }} / {{ tec.total }} concluídas</p>
+                  <div class="flex items-center gap-2 mt-1">
+                    <div class="flex-1 h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                      <div class="h-full bg-emerald-500 rounded-full" :style="{ width: `${tec.total > 0 ? (tec.concluidas / tec.total) * 100 : 0}%` }"></div>
+                    </div>
+                    <p class="text-[10px] text-gray-500 font-bold whitespace-nowrap">{{ tec.concluidas }} / {{ tec.total }} concluídas</p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -247,3 +251,24 @@ onBeforeUnmount(() => {
   if (timer) clearInterval(timer)
 })
 </script>
+
+<style scoped>
+/* Barra de rolagem discreta para a lista de técnicos */
+.scroll-equipe {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+.scroll-equipe::-webkit-scrollbar {
+  width: 6px;
+}
+.scroll-equipe::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll-equipe::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 9999px;
+}
+.scroll-equipe::-webkit-scrollbar-thumb:hover {
+  background-color: #94a3b8;
+}
+</style>
