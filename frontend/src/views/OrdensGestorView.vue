@@ -89,7 +89,9 @@
           <tr v-else-if="ordensFiltradas.length === 0" class="border-b border-gray-50">
             <td colspan="6" class="p-8 text-center text-gray-400 font-medium">Nenhuma ordem nesta categoria.</td>
           </tr>
-          <tr v-else v-for="os in ordensFiltradas" :key="os.id_ordem_servico" class="border-b border-gray-50 hover:bg-gray-50 transition-colors">
+          <tr v-else v-for="os in ordensFiltradas" :key="os.id_ordem_servico"
+            :class="ehEncerrada(os) ? 'opacity-60' : ''"
+            class="border-b border-gray-50 hover:bg-gray-50 transition-colors">
             <td class="p-4">
               <div class="text-sm font-bold text-gray-800 mb-1">#{{ os.id_ordem_servico }}</div>
             </td>
@@ -432,6 +434,34 @@ const authHeader = () => {
   return { headers: { Authorization: `Bearer ${token}` } }
 }
 
+// === Ordenação: urgentes em aberto > demais em aberto > encerradas ===
+// "Encerrada" = toda ordem em que não resta nada a fazer.
+// Para incluir/remover algum status, basta editar esta lista.
+const STATUS_ENCERRADOS = ['ENCERRADA', 'CONCLUIDA', 'CANCELADA', 'REPROVADA']
+
+const ehEncerrada = (os: any) => STATUS_ENCERRADOS.includes(os.status_ordem_servico)
+
+// 0 = urgente em aberto, 1 = normal em aberto, 2 = encerrada
+const grupoDeOrdenacao = (os: any) => {
+  if (ehEncerrada(os)) return 2
+  return os.prioridade_urgencia === 'SIM' ? 0 : 1
+}
+
+const tempoAbertura = (os: any) => {
+  const t = new Date(os.dt_abertura).getTime()
+  return Number.isNaN(t) ? 0 : t
+}
+
+function ordenarPorPrioridade(lista: any[]) {
+  return [...lista].sort((a, b) => {
+    const ga = grupoDeOrdenacao(a)
+    const gb = grupoDeOrdenacao(b)
+    if (ga !== gb) return ga - gb
+    // Encerradas: as mais recentes primeiro. Em aberto: as mais antigas primeiro (esperando há mais tempo).
+    return ga === 2 ? tempoAbertura(b) - tempoAbertura(a) : tempoAbertura(a) - tempoAbertura(b)
+  })
+}
+
 const ordensFiltradas = computed(() => {
   let resultado = ordens.value.filter(os => os.tipo_manutencao === abaAtiva.value)
 
@@ -456,7 +486,7 @@ const ordensFiltradas = computed(() => {
       (os.descricao_servico || '').toLowerCase().includes(termo)
     )
   }
-  return resultado
+  return ordenarPorPrioridade(resultado)
 })
 
 const formatarStatus = (status: string) => {

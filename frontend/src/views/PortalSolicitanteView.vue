@@ -45,6 +45,7 @@
 
     <div v-else class="grid grid-cols-1 xl:grid-cols-2 gap-4">
       <button v-for="os in ordensFiltradas" :key="os.id_ordem_servico" @click="abrirDetalhes(os)"
+        :class="ehEncerrada(os) ? 'opacity-60' : ''"
         class="text-left bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md hover:border-blue-200 transition-all p-5 cursor-pointer">
         <div class="flex items-start justify-between gap-3 mb-3">
           <div class="flex items-center gap-2">
@@ -254,9 +255,38 @@ function contagem(f: FiltroStatusPortal) {
   return ordens.value.filter((o) => pertenceAoFiltro(o, f)).length
 }
 
+// === Ordenação: urgentes em aberto > demais em aberto > encerradas ===
+// Para o solicitante, CONCLUIDA ainda NÃO é encerrada: falta ele avaliar o atendimento
+// (a avaliação é que encerra a ordem). Por isso fica entre as "em aberto".
+// Para incluir/remover algum status, basta editar esta lista.
+const STATUS_ENCERRADOS = ['ENCERRADA', 'CANCELADA', 'REPROVADA']
+
+const ehEncerrada = (os: OrdemPortal) => STATUS_ENCERRADOS.includes(os.status_ordem_servico)
+
+// 0 = urgente em aberto, 1 = normal em aberto, 2 = encerrada
+const grupoDeOrdenacao = (os: OrdemPortal) => {
+  if (ehEncerrada(os)) return 2
+  return os.prioridade_urgencia === 'SIM' ? 0 : 1
+}
+
+const tempoAbertura = (os: OrdemPortal) => {
+  const t = new Date(os.dt_abertura).getTime()
+  return Number.isNaN(t) ? 0 : t
+}
+
+function ordenarPorPrioridade(lista: OrdemPortal[]) {
+  return [...lista].sort((a, b) => {
+    const ga = grupoDeOrdenacao(a)
+    const gb = grupoDeOrdenacao(b)
+    if (ga !== gb) return ga - gb
+    // Encerradas: as mais recentes primeiro. Em aberto: as mais antigas primeiro (esperando há mais tempo).
+    return ga === 2 ? tempoAbertura(b) - tempoAbertura(a) : tempoAbertura(a) - tempoAbertura(b)
+  })
+}
+
 const ordensFiltradas = computed(() => {
   const termo = busca.value.trim().toLowerCase()
-  return ordens.value.filter((o) => {
+  const filtradas = ordens.value.filter((o) => {
     if (!pertenceAoFiltro(o, filtro.value)) return false
     if (!termo) return true
     return (
@@ -266,6 +296,7 @@ const ordensFiltradas = computed(() => {
       (o.descricao_servico || '').toLowerCase().includes(termo)
     )
   })
+  return ordenarPorPrioridade(filtradas)
 })
 
 async function carregar(manual = false) {
