@@ -174,7 +174,20 @@ STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = 'media/'
-MEDIA_ROOT = Path(os.getenv('MEDIA_ROOT', BASE_DIR / 'media'))
+MEDIA_ROOT = Path(os.getenv('MEDIA_ROOT') or BASE_DIR / 'media')
+
+# Evidências (fotos/vídeos) no Supabase Storage, para que todas as máquinas do grupo vejam os mesmos
+# arquivos. Sem SUPABASE_URL/SUPABASE_SERVICE_KEY no .env (ou rodando testes), continua usando o disco local.
+SUPABASE_URL = os.getenv('SUPABASE_URL', '')
+SUPABASE_SERVICE_KEY = os.getenv('SUPABASE_SERVICE_KEY', '')
+SUPABASE_STORAGE_BUCKET = os.getenv('SUPABASE_STORAGE_BUCKET', 'evidencias')
+
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+}
+if SUPABASE_URL and SUPABASE_SERVICE_KEY and not EXECUTANDO_TESTES:
+    STORAGES['default'] = {'BACKEND': 'utils.supabase_storage.SupabaseStorage'}
 
 from datetime import timedelta
 
