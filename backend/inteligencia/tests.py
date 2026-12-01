@@ -266,9 +266,13 @@ def test_consulta_e_persistida_com_status_concluido_e_manual_lido(ia, os_correti
     assert consulta.resposta.startswith("1. Desligue") and consulta.tecnico_id == os_corretiva["tecnico"].pk
 
 
-def test_manual_inacessivel_usa_so_metadados_e_avisa(ia, os_corretiva):
+def test_manual_inacessivel_usa_so_metadados_e_avisa(ia, os_corretiva, settings, tmp_path, monkeypatch):
     from ativo.models import ManualAtivo
+    from inteligencia import services
 
+    settings.MEDIA_ROOT = tmp_path
+    # Simula um link que não devolve PDF (fora do ar ou página HTML).
+    monkeypatch.setattr(services.urllib.request, "urlopen", _urlopen_falso(b"<html>pagina do produto</html>"))
     ManualAtivo.objects.create(ativo=os_corretiva["os"].ativo, titulo="Manual na nuvem", caminho_arquivo="https://storage.exemplo/manual.pdf")
     ManualAtivo.objects.create(ativo=os_corretiva["os"].ativo, titulo="Fora da pasta", caminho_arquivo="../../segredo.txt")
 
@@ -276,6 +280,51 @@ def test_manual_inacessivel_usa_so_metadados_e_avisa(ia, os_corretiva):
 
     assert "não está acessível" in dados["aviso"]
     assert len(_partes(ia.chamadas[0])) == 1
+
+
+class _RespostaFalsa:
+    def __init__(self, dados):
+        self.dados = dados
+
+    def read(self, limite=-1):
+        return self.dados if limite < 0 else self.dados[:limite]
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+def _urlopen_falso(dados, chamadas=None):
+    def urlopen(requisicao, timeout=None):
+        if chamadas is not None:
+            chamadas.append(requisicao.full_url)
+        return _RespostaFalsa(dados)
+    return urlopen
+
+
+def test_manual_cadastrado_como_link_https_e_baixado_e_enviado_a_ia(ia, os_corretiva, settings, tmp_path, monkeypatch):
+    from ativo.models import ManualAtivo
+    from inteligencia import services
+    from inteligencia.models import ConsultaAssistenteIA
+
+    settings.MEDIA_ROOT = tmp_path
+    pdf = b"%PDF-1.4 manual do fabricante"
+    chamadas = []
+    monkeypatch.setattr(services.urllib.request, "urlopen", _urlopen_falso(pdf, chamadas))
+    url = "https://fabricante.exemplo/manual-xtreme.pdf"
+    manual = ManualAtivo.objects.create(ativo=os_corretiva["os"].ativo, titulo="Manual Xtreme (link)", caminho_arquivo=url)
+
+    for _ in range(2):
+        resposta = _cliente(os_corretiva["tecnico"]).post(_url(os_corretiva), {"pergunta": "Como limpar o dreno entupido?"}, format="json")
+        assert resposta.status_code == 200
+        assert resposta.data["dados"]["aviso"] is None
+
+    partes = _partes(ia.chamadas[0])
+    assert partes[0]["inline_data"] == {"mime_type": "application/pdf", "data": base64.b64encode(pdf).decode("ascii")}
+    assert chamadas == [url]  # segunda consulta usa a cópia em cache
+    assert ConsultaAssistenteIA.objects.filter(manual_id=manual.pk).exists()
 
 
 @pytest.mark.parametrize("erro, status_esperado", [

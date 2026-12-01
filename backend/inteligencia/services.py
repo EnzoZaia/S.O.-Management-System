@@ -1,5 +1,9 @@
 import base64
+import hashlib
 import json
+import logging
+import urllib.error
+import urllib.request
 from decimal import Decimal
 from pathlib import Path
 
@@ -54,6 +58,9 @@ CHAVES_INDICADORES_IA = (
 
 TAMANHO_MAX_MANUAL_BYTES = 10 * 1024 * 1024
 TAMANHO_MAX_TEXTO_MANUAL = 20000
+TEMPO_LIMITE_DOWNLOAD_MANUAL = 20
+
+logger = logging.getLogger(__name__)
 
 
 def _arquivo_local_do_manual(caminho):
@@ -67,21 +74,74 @@ def _arquivo_local_do_manual(caminho):
     return arquivo
 
 
+def _pasta_cache_manuais():
+    return Path(settings.MEDIA_ROOT) / 'manuais_cache'
+
+
+def _baixar_manual_remoto(url):
+    """Baixa um manual em PDF a partir de uma URL https e guarda uma cópia em MEDIA_ROOT/manuais_cache.
+
+    Os manuais da tabela manual_ativo estão cadastrados como links do fabricante, então o servidor
+    precisa baixar o PDF para enviá-lo à IA. Retorna os bytes do PDF ou None quando não for possível.
+    """
+    if not url.lower().startswith('https://'):
+        return None
+
+    destino = _pasta_cache_manuais() / f"{hashlib.sha256(url.encode('utf-8')).hexdigest()}.pdf"
+    if destino.is_file():
+        return destino.read_bytes()
+
+    try:
+        requisicao = urllib.request.Request(url, headers={'User-Agent': 'TechOrder/1.0 (assistente tecnico)'})
+        with urllib.request.urlopen(requisicao, timeout=TEMPO_LIMITE_DOWNLOAD_MANUAL) as resposta:
+            dados = resposta.read(TAMANHO_MAX_MANUAL_BYTES + 1)
+    except (urllib.error.URLError, OSError, ValueError) as erro:
+        logger.warning("Não foi possível baixar o manual %s: %s", url, erro)
+        return None
+
+    if len(dados) > TAMANHO_MAX_MANUAL_BYTES:
+        logger.warning("Manual %s passa do limite de %s bytes; ignorado.", url, TAMANHO_MAX_MANUAL_BYTES)
+        return None
+    if not dados.startswith(b'%PDF'):
+        logger.warning("O link %s não devolveu um PDF (provavelmente é uma página HTML); ignorado.", url)
+        return None
+
+    try:
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_bytes(dados)
+    except OSError as erro:
+        logger.warning("Não foi possível guardar o manual %s em cache: %s", url, erro)
+    return dados
+
+
+def _ler_manual(caminho):
+    """Devolve (extensao, bytes) do manual, seja ele um link https ou um arquivo dentro de MEDIA_ROOT."""
+    caminho = (caminho or '').strip()
+    if caminho.lower().startswith(('http://', 'https://')):
+        dados = _baixar_manual_remoto(caminho)
+        return ('.pdf', dados) if dados else None
+
+    arquivo = _arquivo_local_do_manual(caminho)
+    if arquivo is None:
+        return None
+    return arquivo.suffix.lower(), arquivo.read_bytes()
+
+
 def carregar_manuais(ativo):
     manuais = []
     for manual in ManualAtivo.objects.filter(ativo=ativo, ativo_para_consulta=True).order_by('id_manual'):
-        arquivo = _arquivo_local_do_manual(manual.caminho_arquivo)
+        lido = _ler_manual(manual.caminho_arquivo)
         bloco = None
-        if arquivo is not None and arquivo.suffix.lower() == '.pdf':
+        if lido is not None and lido[0] == '.pdf':
             bloco = {
                 'type': 'document',
-                'source': {'type': 'base64', 'media_type': 'application/pdf', 'data': base64.b64encode(arquivo.read_bytes()).decode('ascii')},
+                'source': {'type': 'base64', 'media_type': 'application/pdf', 'data': base64.b64encode(lido[1]).decode('ascii')},
                 'title': manual.titulo[:150],
             }
-        elif arquivo is not None and arquivo.suffix.lower() in ('.txt', '.md'):
+        elif lido is not None and lido[0] in ('.txt', '.md'):
             bloco = {
                 'type': 'document',
-                'source': {'type': 'text', 'media_type': 'text/plain', 'data': arquivo.read_text(encoding='utf-8', errors='replace')[:TAMANHO_MAX_TEXTO_MANUAL]},
+                'source': {'type': 'text', 'media_type': 'text/plain', 'data': lido[1].decode('utf-8', errors='replace')[:TAMANHO_MAX_TEXTO_MANUAL]},
                 'title': manual.titulo[:150],
             }
         manuais.append({'manual': manual, 'bloco': bloco})
